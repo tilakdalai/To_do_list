@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="style.css" />
+    <title>To-Do List</title>
+    
+  </head>
+  <body>
+    <div class="container">
+      <h1>My To-Do List</h1>
+
+      <div class="input-section">
+        <input
+          type="text"
+          id="taskInput"
+          placeholder="Enter a new task..."
+          maxlength="100"
+        />
+        <button id="addBtn">Add Task</button>
+      </div>
+
+      <div class="stats">
+        <span>Total: <span id="totalTasks">0</span></span>
+        <span>Completed: <span id="completedTasks">0</span></span>
+        <span>Remaining: <span id="remainingTasks">0</span></span>
+      </div>
+
+      <ul id="taskList" class="task-list">
+        <!-- Tasks will be added here dynamically -->
+      </ul>
+
+      <div id="noTasks" class="no-tasks">No tasks yet. Add one above!</div>
+
+      <div class="clear-all">
+        <button id="clearAllBtn" disabled>Clear All Tasks</button>
+      </div>
+    </div>
+
+    <script>
+      // Task management class
+      class TodoApp {
+        constructor() {
+          this.tasks = this.loadTasks();
+          this.taskId = this.getNextId();
+          this.initializeElements();
+          this.bindEvents();
+          this.renderTasks();
+          this.updateStats();
+        }
+
+        initializeElements() {
+          this.taskInput = document.getElementById("taskInput");
+          this.addBtn = document.getElementById("addBtn");
+          this.taskList = document.getElementById("taskList");
+          this.noTasks = document.getElementById("noTasks");
+          this.clearAllBtn = document.getElementById("clearAllBtn");
+          this.totalTasks = document.getElementById("totalTasks");
+          this.completedTasks = document.getElementById("completedTasks");
+          this.remainingTasks = document.getElementById("remainingTasks");
+        }
+
+        bindEvents() {
+          // Add task
+          this.addBtn.addEventListener("click", () => this.addTask());
+          this.taskInput.addEventListener("keypress", (e) => {
+            if (e.key === "Enter") this.addTask();
+          });
+
+          // Clear all tasks
+          this.clearAllBtn.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            this.clearAllTasks();
+          });
+        }
+
+        addTask() {
+          const taskText = this.taskInput.value.trim();
+          if (!taskText) {
+            alert("Please enter a task!");
+            return;
+          }
+
+          const newTask = {
+            id: this.taskId++,
+            text: taskText,
+            completed: false,
+            createdAt: new Date().toISOString(),
+          };
+
+          this.tasks.push(newTask);
+          this.taskInput.value = "";
+          this.saveTasks();
+          this.renderTasks();
+          this.updateStats();
+        }
+
+        deleteTask(id) {
+          this.tasks = this.tasks.filter((task) => task.id !== id);
+          this.saveTasks();
+          this.renderTasks();
+          this.updateStats();
+        }
+
+        toggleTask(id) {
+          const task = this.tasks.find((task) => task.id === id);
+          if (task) {
+            task.completed = !task.completed;
+            this.saveTasks();
+            this.renderTasks();
+            this.updateStats();
+          }
+        }
+
+        editTask(id, newText) {
+          const task = this.tasks.find((task) => task.id === id);
+          if (task && newText.trim()) {
+            task.text = newText.trim();
+            this.saveTasks();
+            this.updateStats();
+          }
+        }
+
+        clearAllTasks() {
+          this.tasks = [];
+          this.saveTasks();
+          this.renderTasks();
+          this.updateStats();
+        }
+
+        renderTasks() {
+          this.taskList.innerHTML = "";
+
+          if (this.tasks.length === 0) {
+            this.noTasks.style.display = "block";
+            this.clearAllBtn.disabled = true;
+            return;
+          }
+
+          this.noTasks.style.display = "none";
+          this.clearAllBtn.disabled = false;
+
+          this.tasks.forEach((task) => {
+            const taskItem = this.createTaskElement(task);
+            this.taskList.appendChild(taskItem);
+          });
+        }
+
+        createTaskElement(task) {
+          const li = document.createElement("li");
+          li.className = `task-item ${task.completed ? "completed" : ""}`;
+          li.innerHTML = `
+        <input type="checkbox" class="task-checkbox" ${
+          task.completed ? "checked" : ""
+        }>
+        <input type="text" class="task-text ${
+          task.completed ? "completed" : ""
+        }" value="${task.text}" readonly>
+        <div class="task-actions">
+          <button class="edit-btn">Edit</button>
+          <button class="delete-btn">Delete</button>
+        </div>
+      `;
+
+          // Bind events for this task
+          const checkbox = li.querySelector(".task-checkbox");
+          const textInput = li.querySelector(".task-text");
+          const editBtn = li.querySelector(".edit-btn");
+          const deleteBtn = li.querySelector(".delete-btn");
+
+          checkbox.addEventListener("change", () => this.toggleTask(task.id));
+
+          editBtn.addEventListener("click", () => {
+            if (textInput.readOnly) {
+              textInput.readOnly = false;
+              textInput.focus();
+              textInput.select();
+              editBtn.textContent = "Save";
+            } else {
+              this.editTask(task.id, textInput.value);
+              textInput.readOnly = true;
+              editBtn.textContent = "Edit";
+            }
+          });
+
+          textInput.addEventListener("keypress", (e) => {
+            if (e.key === "Enter") {
+              this.editTask(task.id, textInput.value);
+              textInput.readOnly = true;
+              editBtn.textContent = "Edit";
+            }
+          });
+
+          textInput.addEventListener("blur", () => {
+            if (!textInput.readOnly) {
+              this.editTask(task.id, textInput.value);
+              textInput.readOnly = true;
+              editBtn.textContent = "Edit";
+            }
+          });
+
+          deleteBtn.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            this.deleteTask(task.id);
+          });
+
+          return li;
+        }
+
+        updateStats() {
+          const total = this.tasks.length;
+          const completed = this.tasks.filter((task) => task.completed).length;
+          const remaining = total - completed;
+
+          this.totalTasks.textContent = total;
+          this.completedTasks.textContent = completed;
+          this.remainingTasks.textContent = remaining;
+        }
+
+        // ✅ Local storage implemented
+        loadTasks() {
+          const storedTasks = localStorage.getItem("todos");
+          return storedTasks ? JSON.parse(storedTasks) : [];
+        }
+
+        saveTasks() {
+          localStorage.setItem("todos", JSON.stringify(this.tasks));
+        }
+
+        getNextId() {
+          return this.tasks.length > 0
+            ? Math.max(...this.tasks.map((t) => t.id)) + 1
+            : 1;
+        }
+      }
+
+      // Initialize app
+      document.addEventListener("DOMContentLoaded", () => {
+        new TodoApp();
+      });
+    </script>
+  </body>
+</html>
